@@ -1,0 +1,1 @@
+{"plan":[{"source":"https://old.example/x","expected":"https://new.example/x"}],"current":[{"url":"https://old.example/x","status":301,"location":"https://new.example/y"},{"url":"https://new.example/y","status":200}]}

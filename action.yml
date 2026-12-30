@@ -1,0 +1,29 @@
+name: BeyondForge redirect map review
+description: Block a site migration on wrong destinations, redirect chains or missing evidence in saved crawl exports
+author: BeyondForge
+branding:
+  icon: git-pull-request
+  color: blue
+inputs:
+  snapshot:
+    description: Relative path to UTF-8 comparison JSON inside the checked-out workspace
+    required: true
+outputs:
+  decision:
+    description: PASS, REVIEW or INVALID
+    value: ${{ steps.review.outputs.decision }}
+  issues:
+    description: URLs requiring corrections
+    value: ${{ steps.review.outputs.issues }}
+  missing:
+    description: URLs requiring more evidence
+    value: ${{ steps.review.outputs.missing }}
+runs:
+  using: composite
+  steps:
+    - name: Check approved destinations
+      id: review
+      shell: bash
+      env:
+        BF_EXPORT: ${{ inputs.snapshot }}
+      run: node "$GITHUB_ACTION_PATH/check.cjs"

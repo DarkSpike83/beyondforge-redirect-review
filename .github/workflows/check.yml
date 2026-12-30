@@ -1,0 +1,30 @@
+name: Check action on saved exports
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: node test.cjs
+      - uses: ./
+        id: valid
+        with:
+          snapshot: pass.json
+      - uses: ./
+        id: wrong
+        continue-on-error: true
+        with:
+          snapshot: review.json
+      - name: Verify that the deliberate error blocks release
+        env:
+          OK: ${{ steps.valid.outputs.decision }}
+          BAD: ${{ steps.wrong.outputs.decision }}
+          ISSUES: ${{ steps.wrong.outputs.issues }}
+          RESULT: ${{ steps.wrong.outcome }}
+        run: test "$OK/$BAD/$ISSUES/$RESULT" = "PASS/REVIEW/1/failure"
