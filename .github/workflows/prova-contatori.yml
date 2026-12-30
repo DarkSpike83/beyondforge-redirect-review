@@ -1,0 +1,104 @@
+name: Check redirect outputs against saved examples
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Create synthetic captures
+        shell: python
+        run: |
+          from pathlib import Path
+          import json
+
+          def fixture():
+              # Prior and current observations for 23 independent, synthetic products.
+              data = {"plan": [], "previous": [], "current": []}
+              pairs = ([("a","b")]*1 + [("a","a")]*2 + [("a","ok")]*3
+                       + [("ok","a")]*4 + [("ok","ok")]*5
+                       + [("ok","gap")]*6 + [(None,"ok")]*2)
+              for i, (before, after) in enumerate(pairs,1):
+                  home = "https://old.example/p/"+str(i)
+                  root = "https://shop.example/p/"+str(i)
+                  data["plan"].append({"source":home,"expected":root})
+                  for when, code in (("previous",before),("current",after)):
+                      if code is None:
+                          continue
+                      target = root if code in ("ok","gap") else root+"-"+code
+                      data[when].append({"url":home,"status":301,"location":target})
+                      if code != "gap":
+                          data[when].append({"url":target,"status":200})
+              return data
+
+          review = fixture()
+          valid = {"plan":review["plan"],"current":[]}
+          for row in valid["plan"]:
+              valid["current"].extend([{"url":row["source"],"status":301,"location":row["expected"]},
+                                       {"url":row["expected"],"status":200}])
+          valid["previous"] = valid["current"]
+          for file, data in [("review-23.json",review),("pass-23.json",valid)]:
+              Path(file).write_text(json.dumps(data,indent=2)+"\n", encoding="utf-8")
+
+      - name: Run deliberate REVIEW
+        id: audit_review
+        uses: DarkSpike83/beyondforge-redirect-review@942d3475e38589632e3354e5a4fdf1bdec98896a
+        continue-on-error: true
+        with:
+          snapshot: review-23.json
+
+      - name: Run deliberate PASS
+        id: audit_pass
+        uses: DarkSpike83/beyondforge-redirect-review@942d3475e38589632e3354e5a4fdf1bdec98896a
+        continue-on-error: true
+        with:
+          snapshot: pass-23.json
+
+      - name: Check both decisions, outcomes and all counters
+        if: always()
+        shell: bash
+        env:
+          REVIEW_DECISION: ${{ steps.audit_review.outputs.decision }}
+          REVIEW_CHANGED: ${{ steps.audit_review.outputs.changed }}
+          REVIEW_REPEATED: ${{ steps.audit_review.outputs.repeated }}
+          REVIEW_REPAIRED: ${{ steps.audit_review.outputs.repaired }}
+          REVIEW_INTRODUCED: ${{ steps.audit_review.outputs.introduced }}
+          REVIEW_STABLE: ${{ steps.audit_review.outputs.stable }}
+          REVIEW_MISSING: ${{ steps.audit_review.outputs.missing }}
+          REVIEW_ISSUES: ${{ steps.audit_review.outputs.issues }}
+          REVIEW_INCOMPLETE: ${{ steps.audit_review.outputs.incomplete }}
+          REVIEW_OUTCOME: ${{ steps.audit_review.outcome }}
+          PASS_DECISION: ${{ steps.audit_pass.outputs.decision }}
+          PASS_CHANGED: ${{ steps.audit_pass.outputs.changed }}
+          PASS_REPEATED: ${{ steps.audit_pass.outputs.repeated }}
+          PASS_REPAIRED: ${{ steps.audit_pass.outputs.repaired }}
+          PASS_INTRODUCED: ${{ steps.audit_pass.outputs.introduced }}
+          PASS_STABLE: ${{ steps.audit_pass.outputs.stable }}
+          PASS_MISSING: ${{ steps.audit_pass.outputs.missing }}
+          PASS_ISSUES: ${{ steps.audit_pass.outputs.issues }}
+          PASS_INCOMPLETE: ${{ steps.audit_pass.outputs.incomplete }}
+          PASS_OUTCOME: ${{ steps.audit_pass.outcome }}
+        run: |
+          set -eu
+          test "$REVIEW_DECISION" = "REVIEW" || { echo "Mismatch in REVIEW_DECISION"; exit 1; }
+          test "$REVIEW_CHANGED" = "1" || { echo "Mismatch in REVIEW_CHANGED"; exit 1; }
+          test "$REVIEW_REPEATED" = "2" || { echo "Mismatch in REVIEW_REPEATED"; exit 1; }
+          test "$REVIEW_REPAIRED" = "3" || { echo "Mismatch in REVIEW_REPAIRED"; exit 1; }
+          test "$REVIEW_INTRODUCED" = "4" || { echo "Mismatch in REVIEW_INTRODUCED"; exit 1; }
+          test "$REVIEW_STABLE" = "5" || { echo "Mismatch in REVIEW_STABLE"; exit 1; }
+          test "$REVIEW_MISSING" = "6" || { echo "Mismatch in REVIEW_MISSING"; exit 1; }
+          test "$REVIEW_ISSUES" = "7" || { echo "Mismatch in REVIEW_ISSUES"; exit 1; }
+          test "$REVIEW_INCOMPLETE" = "8" || { echo "Mismatch in REVIEW_INCOMPLETE"; exit 1; }
+          test "$REVIEW_OUTCOME" = "failure" || { echo "Mismatch in REVIEW_OUTCOME"; exit 1; }
+          test "$PASS_DECISION" = "PASS" || { echo "Mismatch in PASS_DECISION"; exit 1; }
+          test "$PASS_CHANGED" = "0" || { echo "Mismatch in PASS_CHANGED"; exit 1; }
+          test "$PASS_REPEATED" = "0" || { echo "Mismatch in PASS_REPEATED"; exit 1; }
+          test "$PASS_REPAIRED" = "0" || { echo "Mismatch in PASS_REPAIRED"; exit 1; }
+          test "$PASS_INTRODUCED" = "0" || { echo "Mismatch in PASS_INTRODUCED"; exit 1; }
+          test "$PASS_STABLE" = "23" || { echo "Mismatch in PASS_STABLE"; exit 1; }
+          test "$PASS_MISSING" = "0" || { echo "Mismatch in PASS_MISSING"; exit 1; }
+          test "$PASS_ISSUES" = "0" || { echo "Mismatch in PASS_ISSUES"; exit 1; }
+          test "$PASS_INCOMPLETE" = "0" || { echo "Mismatch in PASS_INCOMPLETE"; exit 1; }
+          test "$PASS_OUTCOME" = "success" || { echo "Mismatch in PASS_OUTCOME"; exit 1; }
