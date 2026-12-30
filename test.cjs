@@ -16,3 +16,23 @@ for(const [file,out] of [['pass.json',0],['review.json',1],['../bad.json',2],['R
  const p=processRun(process.execPath,['check.cjs'],{env,encoding:'utf8'});assert.equal(p.status,out);assert(!/https?:/.test(p.stdout+p.stderr));
 }
 console.log("15 redirect checks passed");
+
+const point=u=>[{url:a,status:301,location:u},{url:u,status:200}];
+const first='https://shop.example/18',second='https://shop.example/19';
+for(const [previous,current,expected]of [
+ [point(first),point(second),'different wrong target'],
+ [point(first),point(first),'same wrong target'],
+ [point(b),point(first),'new wrong target'],
+ [point(first),point(b),'fixed target'],
+ [point(b),point(b),'same correct target'],
+ [[],point(first),'insufficient evidence'],
+ [point(first),[{url:a,status:500}],'insufficient evidence']
+]){
+ const args={first:()=>({json:{plan:base.plan,current,previous}})};
+ const detail=trace(args,true)[0].json.rows[0];
+ assert.equal(detail.targetChange,expected);
+ assert.equal(detail.previousLastObserved,previous.length?previous.at(-1).url:'');
+ const {targetChange,previousLastObserved,...plain}=detail;
+ assert.deepEqual(plain,trace(args)[0].json.rows[0]);
+}
+console.log("7 target comparisons passed");

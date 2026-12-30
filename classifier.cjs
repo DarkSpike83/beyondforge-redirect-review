@@ -1,5 +1,5 @@
 'use strict';
-module.exports = function($input){
+module.exports = function($input,details=false){
 // Compare exact, absolute URL exports. No live requests are sent.
 const {plan,current,previous=[]}=$input.first().json;
 function guard(ok,msg){ if(!ok) throw Error(msg); }
@@ -49,9 +49,15 @@ const rows=plan.map(p=>{
  const now=trace(recent,source,expected), old=prior.size?trace(prior,source,expected):null;
  const uncertain=v=>!v||['missing observation','ambiguous capture','hop limit','missing location'].includes(v.why);
  const change=uncertain(now)?'collect data':uncertain(old)?'baseline':old.ok&&!now.ok?'new issue':!old.ok&&now.ok?'fixed':!now.ok&&old.why!==now.why?'changed issue':now.ok?'unchanged':'open issue';
- return {priority:now.ok?3:uncertain(now)?2:1,change,source,expected,current:now.why,previous:old?.why??'not supplied',lastObserved:now.pos,hops:now.depth,action:now.ok?'Retain evidence':uncertain(now)?'Recapture this path':'Correct mapping or server, then retest'};
+ const reachesPage=v=>v&&['correct','temporary redirect','multiple hops','wrong destination'].includes(v.why);
+ const targetChange=!reachesPage(now)||!reachesPage(old)?'insufficient evidence':
+  old.pos!==expected?(now.pos===expected?'fixed target':old.pos===now.pos?'same wrong target':'different wrong target'):
+  now.pos!==expected?'new wrong target':'same correct target';
+ const previousLastObserved=old?old.pos:'';
+ return {previousLastObserved,targetChange,priority:now.ok?3:uncertain(now)?2:1,change,source,expected,current:now.why,previous:old?.why??'not supplied',lastObserved:now.pos,hops:now.depth,action:now.ok?'Retain evidence':uncertain(now)?'Recapture this path':'Correct mapping or server, then retest'};
 });
 rows.sort((a,b)=>a.priority-b.priority||a.source.localeCompare(b.source));
+if(!details)for(const line of rows){delete line.previousLastObserved;delete line.targetChange}
 return [{json:{decision:rows.every(r=>r.priority===3)?'PASS':'REVIEW',rows}}];
 
 };

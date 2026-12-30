@@ -29,3 +29,12 @@ The step exposes `decision` and, for valid inputs, `issues` and `missing`. A fai
 ## Reproduce locally
 
 Run `node check.cjs pass.json` then `node check.cjs review.json`. The latter intentionally returns 1 for a successful response on the wrong destination. Run `node test.cjs` to check all fixtures without a network connection. The included smoke test runs only on manual dispatch.
+
+
+## Did a broken route move?
+
+A path meant for product 17 can end on product 18 one week and product 19 the next. Both can return 200. One continuing issue now counts as **changed**. The original decision, issue count, missing count and exit codes stay the same.
+
+This revision adds six integer step outputs for valid inputs. Use **changed**, **repeated**, **introduced**, **repaired**, **stable** and **incomplete** for a moved wrong target, an identical wrong target, a new mismatch, a corrected target, two expected targets and insufficient endpoint evidence, respectively. They sum to the number of approved routes. No URLs are written to the outputs. A chain or temporary redirect can still block release even after a target is repaired. Use **decision** for the release check. With no prior snapshot, all target comparisons are incomplete.
+
+Use the reviewed full commit of this revision for these outputs. The original v1.0.0 stays pinned. To inspect URLs privately, download the [offline kit](https://github.com/DarkSpike83/beyondforge-workflow-examples/tree/main/release-review) and choose the detailed workflow in Prepare.html.

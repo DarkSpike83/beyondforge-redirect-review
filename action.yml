@@ -18,6 +18,24 @@ outputs:
   missing:
     description: URLs requiring more evidence
     value: ${{ steps.review.outputs.missing }}
+  changed:
+    description: Wrong target changed between captures
+    value: ${{ steps.review.outputs.changed }}
+  repeated:
+    description: Same wrong target in both captures
+    value: ${{ steps.review.outputs.repeated }}
+  introduced:
+    description: New wrong target
+    value: ${{ steps.review.outputs.introduced }}
+  repaired:
+    description: Wrong target now reaches the approved page
+    value: ${{ steps.review.outputs.repaired }}
+  stable:
+    description: Same approved target in both captures
+    value: ${{ steps.review.outputs.stable }}
+  incomplete:
+    description: Fewer than two observed final HTTP 200 pages
+    value: ${{ steps.review.outputs.incomplete }}
 runs:
   using: composite
   steps:
